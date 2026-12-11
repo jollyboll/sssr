@@ -4,7 +4,7 @@ const cfg = window.GAME_CONFIG || {};
 const db = window.supabase?.createClient(cfg.SUPABASE_URL || "", cfg.SUPABASE_ANON_KEY || "");
 let role = null, roomCode = null, clientId = null, channel = null, state = null;
 
-const tokenKey = (code, who) => \`sssr:\${code}:\${who}\`;
+const tokenKey = (code, who) => `sssr:${code}:${who}`;
 const saveToken = (code, who, token) => localStorage.setItem(tokenKey(code, who), token);
 const getToken = (code, who) => localStorage.getItem(tokenKey(code, who));
 
@@ -149,11 +149,11 @@ function render() {
   if (!state) return;
   showScreen(state.status === "lobby" ? "lobby" : "game");
   $("players-list").innerHTML = state.players.map(p =>
-    \`<div class="player-row"><span>\${safe(p.name)}</span><span>\${p.connected ? "<span class='online'>● online</span>" : "○ offline"}</span><strong>\${p.score}</strong></div>\`
+    `<div class="player-row"><span>${safe(p.name)}</span><span>${p.connected ? "<span class='online'>● online</span>" : "○ offline"}</span><strong>${p.score}</strong></div>`
   ).join("");
   $("start-btn").classList.toggle("hidden", !state.is_host || state.status !== "lobby" || state.players.length === 0);
   $("scoreboard").innerHTML = [...state.players].sort((a,b) => b.score-a.score).map(p =>
-    \`<div class="score-card \${p.id === state.current_player_id ? "active" : ""}"><div class="name">\${safe(p.name)}</div><div class="score">\${p.score}</div></div>\`
+    `<div class="score-card ${p.id === state.current_player_id ? "active" : ""}"><div class="name">${safe(p.name)}</div><div class="score">${p.score}</div></div>`
   ).join("");
   $("turn-label").textContent = state.current_player_id ? "Ход: " + nameOf(state.current_player_id) : "Ожидаем ход";
   $("turn-name").textContent = state.current_player_id ? nameOf(state.current_player_id) : "—";
@@ -161,13 +161,13 @@ function render() {
   renderBoard(); renderQuestion(); renderCat(); renderAuction();
 }
 function renderBoard() {
-  let out = \`<div class="board-row"><div class="category-cell">ТЕМЫ</div>\${[100,200,300,400,500].map(v => \`<div class="category-cell">\${v}</div>\`).join("")}</div>\`;
+  let out = `<div class="board-row"><div class="category-cell">ТЕМЫ</div>${[100,200,300,400,500].map(v => `<div class="category-cell">${v}</div>`).join("")}</div>`;
   const canSelect = !state.is_host && state.viewer_id === state.current_player_id && state.status === "playing";
   (state.board || []).forEach(row => {
-    out += \`<div class="board-row"><div class="category-cell">\${safe(row.category)}</div>\`;
+    out += `<div class="board-row"><div class="category-cell">${safe(row.category)}</div>`;
     row.cells.forEach(c => {
       const label = c.used ? "·" : c.kind === "cat" ? "🐈" : c.kind === "auction" ? "⚖" : c.value;
-      out += \`<button class="question-cell \${c.kind !== "normal" ? "special" : ""}" \${(!canSelect || c.used) ? "disabled" : ""} onclick="selectCell('\${safe(c.question_id)}')">\${label}</button>\`;
+      out += `<button class="question-cell ${c.kind !== "normal" ? "special" : ""}" ${(!canSelect || c.used) ? "disabled" : ""} onclick="selectCell('${safe(c.question_id)}')">${label}</button>`;
     });
     out += "</div>";
   });
@@ -198,7 +198,7 @@ function renderCat() {
   if (!active) return;
   $("cat-targets").innerHTML = state.is_host
     ? state.players.filter(p => p.id !== state.current_player_id).map(p =>
-      \`<button onclick="catTransfer('\${safe(p.id)}')">Передать: \${safe(p.name)}</button>\`).join("")
+      `<button onclick="catTransfer('${safe(p.id)}')">Передать: ${safe(p.name)}</button>`).join("")
     : "<p>Ведущий выбирает игрока-получателя…</p>";
 }
 window.catTransfer = id => send("cat_transfer", { target_id: id });
@@ -207,7 +207,7 @@ function renderAuction() {
   $("auction-view").classList.toggle("hidden", !active);
   if (!active) return;
   $("bids-list").innerHTML = Object.entries(state.auction_bids || {}).map(([id,v]) =>
-    \`<div class="player-row"><span>\${safe(nameOf(id))}</span><strong>\${v}</strong></div>\`
+    `<div class="player-row"><span>${safe(nameOf(id))}</span><strong>${v}</strong></div>`
   ).join("");
   $("auction-finish-btn").classList.toggle("hidden", !state.is_host);
 }
