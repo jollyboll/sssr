@@ -2,8 +2,6 @@
 -- Run this file once in Supabase Dashboard -> SQL Editor.
 -- Browser clients receive only the publishable key. Never put a secret/service-role key here.
 
-create extension if not exists pgcrypto with schema extensions;
-
 create table if not exists public.game_rooms (
   code text primary key check (code ~ '^[0-9]{4}$'),
   host_token text not null,
@@ -71,7 +69,7 @@ set search_path = ''
 as $$
 declare
   v_code text;
-  v_token text := encode(extensions.gen_random_bytes(24),'hex');
+  v_token text := replace(gen_random_uuid()::text,'-','');
   v_template jsonb := '[
     {"category":"Наука","cells":[
       {"value":100,"kind":"normal","text":"Какая планета ближе всего к Солнцу?","answer":"Меркурий"},
@@ -124,7 +122,7 @@ begin
     v_cells := '[]'::jsonb;
     for v_cell in select value from jsonb_array_elements(v_row->'cells')
     loop
-      v_cells := v_cells || jsonb_build_array(v_cell || jsonb_build_object('question_id',encode(extensions.gen_random_bytes(9),'hex'),'used',false));
+      v_cells := v_cells || jsonb_build_array(v_cell || jsonb_build_object('question_id',replace(gen_random_uuid()::text,'-',''),'used',false));
     end loop;
     v_board := v_board || jsonb_build_array(jsonb_build_object('category',v_row->>'category','cells',v_cells));
   end loop;
@@ -148,7 +146,7 @@ set search_path = ''
 as $$
 declare
   v_room public.game_rooms%rowtype;
-  v_token text := encode(extensions.gen_random_bytes(18),'hex');
+  v_token text := replace(gen_random_uuid()::text,'-','');
   v_players jsonb;
 begin
   select * into v_room from public.game_rooms where code=p_code for update;
@@ -357,6 +355,8 @@ begin
 end;
 $$;
 
+revoke all on function public.sssr_public_state(jsonb,text,text) from public;
+revoke all on function public.sssr_notify_room(text) from public;
 revoke all on function public.create_game() from public;
 revoke all on function public.join_game(text,text) from public;
 revoke all on function public.get_game_state(text,text) from public;
