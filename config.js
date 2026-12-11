@@ -1,3 +1,5 @@
-// Адрес задаётся в ссылке приглашения (?server=https://...).
-// Для локальной проверки можно указать адрес сервера здесь.
-window.GAME_CONFIG = { SERVER_URL: "" };
+// Public browser configuration. Never place a Supabase service-role key here.
+window.GAME_CONFIG = {
+  SUPABASE_URL: "https://kkqbtyinqfmuywmxjnnu.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_O6bJXLG962k1CEg8zcuGg_yhPpRmqy"
+};
