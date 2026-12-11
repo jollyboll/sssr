@@ -160,7 +160,7 @@ begin
     jsonb_build_array(jsonb_build_object('id',v_token,'name',left(trim(p_name),20),'score',0,'connected',true));
   update public.game_rooms set state=jsonb_set(
     jsonb_set(v_room.state,'{players}',v_players),
-    '{current_player_id}',coalesce(v_room.state->'current_player_id',to_jsonb(v_token))
+    '{current_player_id}',case when v_room.state->>'current_player_id' is null then to_jsonb(v_token) else v_room.state->'current_player_id' end
   ) where code=p_code;
   perform public.sssr_notify_room(p_code);
   return jsonb_build_object('code',p_code,'player_id',v_token);
