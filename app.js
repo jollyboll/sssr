@@ -1,12 +1,12 @@
 const $=id=>document.getElementById(id);
-const SERVER_URL=(window.GAME_CONFIG?.SERVER_URL||"").replace(/\/$/,"");
+const params=new URLSearchParams(location.search);
+const SERVER_URL=(params.get("server")||window.GAME_CONFIG?.SERVER_URL||"").replace(/\/$/,"");
 const API=(path)=>`${SERVER_URL}${path}`;
 const WS_BASE=SERVER_URL || location.origin;
 let role=null,roomCode=null,clientId=null,ws=null,state=null,hostToken=null;
 const stored=(k)=>localStorage.getItem(k);
 function send(action,data={}){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({action,data}));}
 function connect(){
- const proto=location.protocol==="https:"?"wss:":"ws:";
  const wsOrigin=WS_BASE.replace(/^http:/,"ws:").replace(/^https:/,"wss:");
  ws=new WebSocket(`${wsOrigin}/ws/${roomCode}/${clientId}`);
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==="state"){state=m.state;render();}};
@@ -16,12 +16,14 @@ function notify(text){let el=$("toast");el.textContent=text;el.className="toast"
 function showScreen(id){["home","lobby","game"].forEach(x=>$(x).classList.add("hidden"));$(id).classList.remove("hidden");}
 function htmlSafe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 $("host-create").onclick=async()=>{
- try{let r=await fetch(API("/api/create"),{method:"POST"});let d=await r.json();roomCode=d.code;clientId=d.host_token;hostToken=d.host_token;role="host";
- $("room-label").textContent=`КОМНАТА ${roomCode}`;$("room-code-big").textContent=roomCode;$("qr-container").innerHTML=`<img alt="QR-код входа" src="${d.qr}">`;$("join-link").textContent=d.join_url;$("copy-link").onclick=()=>navigator.clipboard.writeText(d.join_url).then(()=>notify("Ссылка скопирована")).catch(()=>notify("Не удалось скопировать ссылку"));
- showScreen("lobby");connect();
- }catch(e){notify("Не удалось создать комнату");}
+ if(!SERVER_URL){notify("Не задан адрес сервера. Откройте сайт со ссылкой ?server=https://ВАШ-ТУННЕЛ");return;}
+ try{let r=await fetch(API("/api/create"),{method:"POST"});let d=await r.json();if(!r.ok)throw Error(d.detail||"Ошибка сервера");roomCode=d.code;clientId=d.host_token;hostToken=d.host_token;role="host";
+  $("room-label").textContent=`КОМНАТА ${roomCode}`;$("room-code-big").textContent=roomCode;$("qr-container").innerHTML=`<img alt="QR-код входа" src="${d.qr}">`;$("join-link").textContent=d.join_url;$("copy-link").onclick=()=>navigator.clipboard.writeText(d.join_url).then(()=>notify("Ссылка скопирована")).catch(()=>notify("Не удалось скопировать ссылку"));
+  showScreen("lobby");connect();
+ }catch(e){notify("Не удалось создать комнату: "+e.message);}
 };
 $("join-btn").onclick=async()=>{
+ if(!SERVER_URL){notify("Нет адреса сервера. Откройте ссылку-приглашение с QR-кода.");return;}
  const code=$("room-code").value.trim(),name=$("nickname").value.trim();
  if(!/^\d{4}$/.test(code)||!name){notify("Введите 4-значный код и ник");return;}
  try{let r=await fetch(API("/api/join"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,name})});let d=await r.json();if(!r.ok){notify(d.detail||"Ошибка входа");return;}roomCode=d.code;clientId=d.player_id;role="player";$("room-label").textContent=`КОМНАТА ${roomCode}`;showScreen("lobby");connect();}
@@ -80,4 +82,5 @@ function renderAuction(){
  $("bids-list").innerHTML=Object.entries(state.auction_bids).map(([id,v])=>`<div class="player-row"><span>${htmlSafe(nameOf(id))}</span><strong>${v}</strong></div>`).join("");
  $("auction-finish-btn").classList.toggle("hidden",!state.is_host);
 }
-const qrCode=new URLSearchParams(location.search).get("room");if(qrCode){$("room-code").value=qrCode;}
+const qrCode=params.get("room");if(qrCode){$("room-code").value=qrCode;}
+if(!SERVER_URL && params.get("room"))notify("В ссылке нет адреса игрового сервера.");
