@@ -125,6 +125,31 @@ $("join-btn").onclick = async () => {
 };
 
 $("start-btn").onclick = () => send("start_game");
+$("lobby-end-btn").onclick = () => {
+  if (confirm("Завершить игру для всех участников?")) send("end_game");
+};
+$("game-end-btn").onclick = () => {
+  if (confirm("Завершить игру для всех участников?")) send("end_game");
+};
+$("lobby-leave-btn").onclick = leaveRoom;
+$("game-leave-btn").onclick = leaveRoom;
+$("finished-home-btn").onclick = leaveRoom;
+async function leaveRoom() {
+  if (!roomCode || !clientId) return showScreen("home");
+  try {
+    if (role === "player") {
+      const { error } = await db.rpc("game_action", {
+        p_code: roomCode, p_token: clientId, p_action: "leave_game", p_data: {}
+      });
+      if (error) throw error;
+    }
+    if (channel) { await db.removeChannel(channel); channel = null; }
+    localStorage.removeItem(tokenKey(roomCode, role));
+    roomCode = null; clientId = null; role = null; state = null;
+    $("room-label").textContent = "";
+    showScreen("home");
+  } catch (e) { notify("Не удалось выйти: " + (e.message || e)); }
+}
 $("buzz-btn").onclick = () => { send("buzz"); buzzSound(); };
 $("correct-btn").onclick = () => send("judge", { result: "correct" });
 $("wrong-btn").onclick = () => send("judge", { result: "wrong" });
@@ -148,6 +173,14 @@ function nameOf(id) { return state?.players.find(p => p.id === id)?.name || "—
 function render() {
   if (!state) return;
   showScreen(state.status === "lobby" ? "lobby" : "game");
+  const isLobby = state.status === "lobby";
+  const isFinished = state.status === "finished";
+  $("lobby-end-btn").classList.toggle("hidden", !state.is_host || !isLobby);
+  $("lobby-leave-btn").classList.toggle("hidden", state.is_host || !isLobby);
+  $("game-end-btn").classList.toggle("hidden", !state.is_host || isLobby || isFinished);
+  $("game-leave-btn").classList.toggle("hidden", state.is_host || isLobby);
+  $("finished-panel").classList.toggle("hidden", !isFinished);
+  $("game-layout").classList.toggle("hidden", isFinished);
   $("players-list").innerHTML = state.players.map(p =>
     `<div class="player-row"><span>${safe(p.name)}</span><span>${p.connected ? "<span class='online'>● online</span>" : "○ offline"}</span><strong>${p.score}</strong></div>`
   ).join("");
