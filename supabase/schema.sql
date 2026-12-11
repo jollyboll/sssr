@@ -239,7 +239,33 @@ begin
   v_state := v_room.state;
   v_players := v_state->'players';
 
-  if p_action='start_game' and v_is_host and v_state->>'status'='lobby' and jsonb_array_length(v_players)>0 then
+  if p_action='end_game' and v_is_host and v_state->>'status' <> 'finished' then
+    v_state := jsonb_set(v_state,'{status}','"finished"'::jsonb);
+    v_state := jsonb_set(v_state,'{question}','null'::jsonb);
+    v_state := jsonb_set(v_state,'{buzzed_player_id}','null'::jsonb);
+    v_state := jsonb_set(v_state,'{buzz_locked}','false'::jsonb);
+    v_state := jsonb_set(v_state,'{attempts}','[]'::jsonb);
+    v_state := jsonb_set(v_state,'{auction_bids}','{}'::jsonb);
+
+  elsif p_action='leave_game' and not v_is_host then
+    select coalesce(jsonb_agg(value),'[]'::jsonb) into v_players
+    from jsonb_array_elements(v_players)
+    where value->>'id' <> p_token;
+    v_state := jsonb_set(v_state,'{players}',v_players);
+    if v_state->>'current_player_id'=p_token then
+      v_state := jsonb_set(v_state,'{current_player_id}',
+        coalesce((select value->'id' from jsonb_array_elements(v_players) limit 1),'null'::jsonb));
+    end if;
+    if v_state->>'buzzed_player_id'=p_token then
+      v_state := jsonb_set(v_state,'{buzzed_player_id}','null'::jsonb);
+      v_state := jsonb_set(v_state,'{buzz_locked}','false'::jsonb);
+    end if;
+    select coalesce(jsonb_agg(value),'[]'::jsonb) into v_attempts
+    from jsonb_array_elements(coalesce(v_state->'attempts','[]'::jsonb))
+    where value #>> '{}' <> p_token;
+    v_state := jsonb_set(v_state,'{attempts}',v_attempts);
+
+  elsif p_action='start_game' and v_is_host and v_state->>'status'='lobby' and jsonb_array_length(v_players)>0 then
     v_state := jsonb_set(v_state,'{status}','"playing"'::jsonb);
     v_state := jsonb_set(v_state,'{current_player_id}',v_players->0->'id');
 
