@@ -320,12 +320,8 @@ begin
       v_state := jsonb_set(v_state,'{buzzed_player_id}','null'::jsonb);
       v_state := jsonb_set(v_state,'{buzz_locked}','false'::jsonb);
       v_state := jsonb_set(v_state,'{attempts}','[]'::jsonb);
-      select array_agg(p->>'id' order by ord) into v_ids from jsonb_array_elements(v_players) with ordinality t(p,ord);
-      v_current := v_state->>'current_player_id';
-      v_idx := array_position(v_ids,v_current);
-      if coalesce(array_length(v_ids,1),0)>0 then
-        v_state := jsonb_set(v_state,'{current_player_id}',to_jsonb(v_ids[(coalesce(v_idx,0)%array_length(v_ids,1))+1]));
-      end if;
+      -- The player who answered correctly gets the next pick.
+      v_state := jsonb_set(v_state,'{current_player_id}',to_jsonb(v_buzzer));
     elsif v_result='wrong' then
       v_attempts := coalesce(v_state->'attempts','[]'::jsonb) || jsonb_build_array(v_buzzer);
       v_state := jsonb_set(v_state,'{attempts}',v_attempts);
