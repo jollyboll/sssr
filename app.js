@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const cfg = window.GAME_CONFIG || {};
 const db = window.supabase?.createClient(cfg.SUPABASE_URL || "", cfg.SUPABASE_ANON_KEY || "");
-let role = null, roomCode = null, clientId = null, channel = null, state = null;
+let role = null, roomCode = null, clientId = null, channel = null, state = null, refreshTimer = null;
 
 const tokenKey = (code, who) => `sssr:${code}:${who}`;
 const saveToken = (code, who, token) => localStorage.setItem(tokenKey(code, who), token);
@@ -44,6 +44,10 @@ async function refreshState() {
 async function connect() {
   if (!db) throw new Error("Supabase не загружен.");
   if (channel) await db.removeChannel(channel);
+  // Realtime is the fast path; polling keeps the lobby in sync if a broadcast is missed.
+  if (!refreshTimer) refreshTimer = setInterval(() => {
+    if (roomCode && clientId) refreshState();
+  }, 2000);
   channel = db.channel("room:" + roomCode);
   channel.on("broadcast", { event: "state_changed" }, () => refreshState());
   channel.subscribe(async status => {
@@ -144,6 +148,7 @@ async function leaveRoom() {
       if (error) throw error;
     }
     if (channel) { await db.removeChannel(channel); channel = null; }
+    if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
     localStorage.removeItem(tokenKey(roomCode, role));
     roomCode = null; clientId = null; role = null; state = null;
     $("room-label").textContent = "";
